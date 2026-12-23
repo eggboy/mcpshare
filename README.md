@@ -14,25 +14,131 @@ Synchronizes [Model Context Protocol](https://modelcontextprotocol.io/) server
 definitions across **VSCode**, **GitHub Copilot CLI**, **Claude Code**,
 **OpenAI Codex**, **Google Gemini CLI**, **Google Antigravity**, and **OpenCode**.
 
-## Quick start
+## Installation
+
+Install `mcpshare` on macOS or Linux with [install.sh](install.sh):
 
 ```bash
-# Install as a global CLI tool from GitHub
-uv tool install git+https://github.com/eggboy/mcpshare.git
+curl -fsSL https://raw.githubusercontent.com/eggboy/mcpshare/main/install.sh | sh
+```
 
-# Or install from a local clone of the repo
+The script runs under POSIX `sh` (`dash`, `busybox ash`, or `bash`) without
+`git` or a preinstalled Python. If your machine has no `uv`, you need `curl`
+plus `sha256sum` or `shasum`.
+
+Pin a tag, branch, or commit SHA with `MCPSHARE_REF`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/eggboy/mcpshare/main/install.sh | MCPSHARE_REF=<tag-or-sha> sh
+```
+
+Place `MCPSHARE_REF` before `sh` in the pipeline. Any variable before `curl`
+stays inside `curl`'s environment, so `sh` cannot read it. This repository has
+no release tags, so `MCPSHARE_REF` defaults to `main`.
+
+Print options and environment variables without installing:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/eggboy/mcpshare/main/install.sh | sh -s -- --help
+```
+
+The script exits with code `2` on unknown options or extra arguments, including
+`--version`.
+
+### Behavior
+
+The installer runs without `sudo`, prompts, or shell profile edits:
+
+1. Checks `uname -s` for `Darwin` or `Linux`.
+2. Searches `PATH`, `UV_INSTALL_DIR`, `UV_INSTALL_DIR/bin`, `XDG_BIN_HOME`,
+   `XDG_DATA_HOME/../bin`, and `~/.local/bin` for an existing `uv` binary. If
+   none exists, it downloads the pinned `uv` `0.14.0` installer from GitHub
+   Releases over HTTPS (TLS 1.2+, 15s connect timeout, 120s max time, 2
+   retries), verifies its SHA-256 digest against the value in
+   [install.sh](install.sh), and runs it with `UV_NO_MODIFY_PATH=1`.
+3. Runs `uv tool install --force --reinstall --python ">=3.11"` against the
+   GitHub archive for `MCPSHARE_REF`. If your system lacks Python 3.11 or
+   newer, `uv` downloads a managed Python.
+4. Runs `mcpshare version` before printing the success line. If `PATH` omits
+   the tool bin directory or another `mcpshare` binary precedes it, the script
+   writes a warning to stderr and an `export PATH` line to stdout.
+
+A cleanup trap removes the temporary installer file on exit, `SIGINT` (exit
+`130`, prints `Interrupted.` to stderr), `SIGTERM` (exit `143`), and `SIGHUP`
+(exit `129`).
+
+> [!NOTE]
+> Astral's `uv-installer.sh` tries `releases.astral.sh` before falling back to
+> GitHub Releases and checks the archive's embedded SHA-256 if `sha256sum`
+> exists. Without `sha256sum` (on macOS without GNU coreutils, for example), it
+> skips that inner check.
+
+### Environment variables
+
+The script tests stdout and stderr TTY status on their own, so redirecting one
+stream to a file keeps escape codes out of that file.
+
+| Variable | Effect |
+|----------|--------|
+| `MCPSHARE_REF` | Git branch, tag, or commit SHA to install (default: `main`). |
+| `UV_INSTALL_DIR` | Directory where you install or keep `uv`. |
+| `UV_TOOL_DIR` | Directory where `uv` stores tool environments. |
+| `UV_TOOL_BIN_DIR` | Directory where `uv` links the `mcpshare` executable. |
+| `XDG_BIN_HOME` | Fallback directory to search for an existing `uv` binary. |
+| `XDG_DATA_HOME` | Fallback base directory; the script checks `$XDG_DATA_HOME/../bin` for `uv`. |
+| `TMPDIR` | Directory for the temporary `uv` installer script (default: `/tmp`). |
+| `NO_COLOR` | Non-empty value disables ANSI colors on stdout and stderr. |
+| `TERM` | Value `dumb` disables ANSI colors on stdout and stderr. |
+
+### Upgrade and uninstall
+
+Re-run the installer to fetch the latest `main` archive:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/eggboy/mcpshare/main/install.sh | sh
+```
+
+Remove `mcpshare` and its tool environment with `uv`:
+
+```bash
+uv tool uninstall mcpshare
+```
+
+`uv` and any uv-managed Python (about 125 MB) stay on disk after that command.
+If no other tool on your machine uses `uv`, follow Astral's
+[uv uninstallation guide](https://docs.astral.sh/uv/getting-started/installation/#uninstallation).
+
+### Other install methods
+
+Install from GitHub using `uv` and `git`:
+
+```bash
+uv tool install git+https://github.com/eggboy/mcpshare.git
+```
+
+Upgrade that install with `uv tool upgrade mcpshare`.
+
+Install from a local clone:
+
+```bash
 git clone https://github.com/eggboy/mcpshare.git
 cd mcpshare
 uv tool install .
+```
 
-# Then run from anywhere
+On Windows, run [install.sh](install.sh) inside WSL, or install `uv` and run:
+
+```powershell
+uv tool install "mcpshare @ https://github.com/eggboy/mcpshare/archive/refs/heads/main.tar.gz"
+```
+
+## Quick start
+
+```bash
 mcpshare init
 mcpshare pull
 mcpshare sync
 mcpshare status
-
-# Upgrade to the latest version
-uv tool upgrade mcpshare
 ```
 
 ## Configuration
